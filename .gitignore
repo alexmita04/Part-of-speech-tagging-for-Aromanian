@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Configurare locală
+.env
+.DS_Store
+
+# Instrucțiuni și notițe locale
+/AGENTS.md
+/docs/
