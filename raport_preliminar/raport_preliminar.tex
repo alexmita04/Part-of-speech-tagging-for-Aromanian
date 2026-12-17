@@ -1,0 +1,111 @@
+% Compile with XeLaTeX and BibTeX, or with Tectonic.
+\documentclass[11pt]{article}
+
+\usepackage[final]{acl}
+\usepackage{fontspec}
+\setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\usepackage{latexsym}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{needspace}
+\setlength{\titlebox}{4.2cm}
+
+\title{Part-of-Speech Tagging for Aromanian\\
+\large Preliminary Report}
+\author{Mita Alexandru-Șerban \qquad Purcǎrea Dimu-Matei \\
+Arheologia calculatoarelor, 2026--2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We aim to build a part-of-speech (PoS) annotated corpus for Aromanian using Romanian translations. We explored 77,210 parallel records and tagged the Romanian texts with spaCy. Next, we will align words across the two languages and use those links to transfer the tags.
+\end{abstract}
+
+\section{Introduction}
+
+Part-of-speech tagging assigns a grammatical category, such as noun, verb or adjective, to each word in context. In the sentence \emph{The fans watch the race}, \emph{watch} is a verb and \emph{race} is a noun. Both forms can have other roles in different sentences.
+
+Aromanian has few annotated language resources. The project corpus pairs Aromanian with Romanian, a language for which a pre-trained tagger is available. This makes Romanian a practical source of PoS annotations.
+
+\paragraph{Related work.}
+\citet{petrariu2024} describe a parallel corpus of Aromanian texts and their sentence-aligned translations. \citet{yarowsky2001} use word alignments to project PoS tags and noun-phrase boundaries. \citet{das2011} use a graph to spread PoS information to words in similar contexts, and \citet{agic2016} combine projected annotations from several languages for tagging and syntactic parsing.
+
+\paragraph{Contribution.}
+\begin{itemize}
+    \item \textbf{Mita Alexandru-Șerban.} I explored the corpus and tagged the Romanian texts with spaCy. I learned how the same form can receive different tags in context. Next I want to test how the choice of aligner affects projection quality.
+\end{itemize}
+
+\section{Approach}
+
+\subsection{Hidden Markov models}
+
+A Hidden Markov Model (HMM) is a classic way to explain PoS tagging. The words are visible, and the tags are the hidden states. In a first-order HMM, a \emph{transition} gives the probability of a tag given the previous tag, and an \emph{emission} gives the probability of a word given its tag. These probabilities can be estimated from annotated examples. The Viterbi algorithm uses them to find the most probable sequence of tags for the whole sentence. For example, \emph{Eu citesc cărți} can receive the sequence \texttt{PRON VERB NOUN}. We studied the HMM as background for PoS tagging \citep{jurafsky2026}.
+
+\subsection{Corpus and exploratory analysis}
+
+The project CSV has six columns. Each row has an ID, Romanian text (\texttt{ron}), two Aromanian spellings (\texttt{rup\_cunia} and \texttt{rup\_diaro}), a source and a split label. Table~\ref{tab:splits} gives the split counts supplied with the corpus.
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{lr}
+\toprule
+Corpus split & Records \\
+\midrule
+\texttt{train} & 66,690 \\
+\texttt{val}   & 3,589 \\
+\texttt{n/a}   & 6,931 \\
+\midrule
+Total & 77,210 \\
+\bottomrule
+\end{tabular}
+\caption{Records by split in the project CSV.}
+\label{tab:splits}
+\end{table}
+
+The Bible and the word dictionary together account for 74.9\% of the rows. Twelve Romanian cells and one cell in each Aromanian column are empty or contain only whitespace. There are 1,209 duplicate rows when comparing the three text columns. Counting words by whitespace, the median among nonempty cells is seven in Romanian and six in each Aromanian spelling.
+
+\Needspace{10\baselineskip}
+\subsection{Romanian PoS tagging with spaCy}
+
+We used Python and spaCy's pre-trained Romanian pipeline, \texttt{ro\_core\_news\_sm} (v3.8.0), which provides PoS tags through a neural tagger and attribute rules \citep{spacyro}. The script reads \texttt{ron} and adds a JSON list in \texttt{ron\_pos}, recording each token's text, Universal Dependencies PoS tag and starting character position. It keeps punctuation and skips whitespace tokens.
+
+The output contains 952,282 token records. The most frequent tags are \texttt{NOUN} (19.3\%), \texttt{PUNCT} (13.3\%) and \texttt{ADP} (11.1\%). Table~\ref{tab:context} shows three tags assigned to the Romanian form \emph{a} in different contexts. There are 487 tokens with an empty tag and 12 rows with no tokens.
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{llr}
+\toprule
+Fragment & Tag for \emph{a} & Count \\
+\midrule
+regele \textbf{a} cruțat & \texttt{AUX}  & 17,389 \\
+ziua \textbf{a} șaptea   & \texttt{DET}  & 1,876 \\
+\textbf{a} ne aduce aminte & \texttt{PART} & 728 \\
+\bottomrule
+\end{tabular}
+\caption{Examples and counts for the exact form \emph{a} in the spaCy output.}
+\label{tab:context}
+\end{table}
+
+Run \texttt{tag\_aromanian.py} from the repository root with the spaCy model installed. Then create \texttt{docs/} if needed and run \texttt{eda.py} to regenerate the summaries. A local rerun on an Apple Silicon Mac took 42 seconds for tagging, including CSV input and output.
+
+\section{Limitations}
+
+Measuring tagging accuracy requires a manually annotated sample. The spaCy model is intended for news text, and biblical text alone accounts for 72.4\% of the Romanian tokens.
+
+Translations may express the same meaning with different parts of speech or with a different number of words. Large length differences between some pairs and missing texts can also limit projection coverage.
+
+\Needspace{18\baselineskip}
+\section{Conclusions and Future Work}
+
+For word alignment, we will start with a small sample from several sources and compare the two Aromanian spellings. The Romanian tokenizer needs to produce the same tokens as \texttt{ron\_pos} so that alignment links identify the correct tags.
+
+Two candidates for the first comparison are \texttt{fast\_align}, a statistical aligner that learns from parallel text \citep{dyer2013}, and SimAlign, which compares word representations and can run without training on the project corpus \citep{sabet2020}. We will inspect a manually aligned sample to see which links each method recovers and how many Aromanian words receive links.
+
+We will start by transferring available tags across one-to-one links and leave unresolved cases unassigned. Reviewing the projected tags by hand will help identify which errors come from tagging, alignment or the transfer rule.
+
+\bibliographystyle{acl_natbib}
+{\small
+\bibliography{referinte}
+}
+\end{document}
